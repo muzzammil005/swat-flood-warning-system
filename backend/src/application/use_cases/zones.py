@@ -37,6 +37,7 @@ class ZoneDetail:
     thresholds: ZoneThresholds | None
     sensor_health: str
     active_override: ManualOverride | None
+    latest_sensor_reading: SensorReading | None = None
 
 
 @dataclass(frozen=True)
@@ -146,20 +147,22 @@ class ZoneUseCases:
         override = await self.override_repo.active_for_zone(zone.id)
         thresholds = await self.thresholds_repo.get_by_zone_id(zone.id)
         latest_readings = await self.sensor_repo.list_for_zone(zone.id, limit=1)
-        
+        latest_reading = latest_readings[0] if latest_readings else None
+
         sensor_health = "online"
-        if latest_readings:
-            reading_time = latest_readings[0].timestamp
+        if latest_reading is not None:
+            reading_time = latest_reading.timestamp
             three_hours_ago = datetime.now(UTC) - timedelta(hours=3)
             if reading_time < three_hours_ago:
                 sensor_health = "offline"
         else:
             sensor_health = "offline"
-            
+
         return ZoneDetail(
             zone=zone,
             latest_assessment=latest_assessment,
             thresholds=thresholds,
             sensor_health=sensor_health,
             active_override=override,
+            latest_sensor_reading=latest_reading,
         )

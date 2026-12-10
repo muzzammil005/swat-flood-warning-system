@@ -85,16 +85,55 @@ export function ZoneDetailsModal({ isOpen, onClose, zoneId }: ZoneDetailsModalPr
                   <>
                     {/* Assessment Section */}
                     <div className="space-y-3">
-                      <h3 className="text-lg font-semibold text-neutral-800">Latest Risk Assessment</h3>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-lg font-semibold text-neutral-800">Latest Risk Assessment</h3>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(data.zone.latest_assessment?.explanation?.includes('ESP32') ||
+                            data.zone.latest_assessment?.explanation?.includes('Sensor reading')) && (
+                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
+                              ESP32 Sensor Trigger
+                            </span>
+                          )}
+                          {data.zone.latest_assessment?.explanation?.includes('Escalated due to') && (
+                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                              Upstream Cascade Escalation
+                            </span>
+                          )}
+                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                            XGBoost Risk Model
+                          </span>
+                        </div>
+                      </div>
                       <div className="p-5 rounded-xl bg-gradient-to-br from-neutral-50 to-white border border-neutral-200 shadow-sm">
                         <p className="text-neutral-700 leading-relaxed text-lg">
                           {data.zone.latest_assessment?.explanation || 'No recent risk assessment available.'}
                         </p>
+                        {data.zone.latest_assessment?.top_contributing_features &&
+                          data.zone.latest_assessment.top_contributing_features.length > 0 && (
+                          <div className="mt-4 pt-3 border-t border-neutral-100">
+                            <span className="text-xs font-bold uppercase tracking-wider text-neutral-500 block mb-2">
+                              Top Model Contributing Factors (SHAP)
+                            </span>
+                            <div className="flex flex-wrap gap-2">
+                              {data.zone.latest_assessment.top_contributing_features.map((feat, idx) => (
+                                <span key={idx} className="text-xs font-medium px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-100">
+                                  {feat}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                         <div className="flex flex-wrap gap-6 mt-5 pt-4 border-t border-neutral-100 text-sm text-neutral-600">
                           <span className="flex items-center gap-2">
                             <span className="font-semibold text-neutral-900">Probability:</span> 
                             <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-medium">{((data.zone.latest_assessment?.probability || 0) * 100).toFixed(1)}%</span>
                           </span>
+                          {data.zone.latest_assessment?.rainfall_anomaly_ratio != null && (
+                            <span className="flex items-center gap-2">
+                              <span className="font-semibold text-neutral-900">Rainfall Anomaly:</span>
+                              <span className="font-medium text-neutral-800">{data.zone.latest_assessment.rainfall_anomaly_ratio.toFixed(2)}x</span>
+                            </span>
+                          )}
                           <span className="flex items-center gap-2">
                             <span className="font-semibold text-neutral-900">Computed:</span> 
                             {data.zone.latest_assessment?.computed_at ? new Date(data.zone.latest_assessment.computed_at).toLocaleString() : 'N/A'}
@@ -111,7 +150,12 @@ export function ZoneDetailsModal({ isOpen, onClose, zoneId }: ZoneDetailsModalPr
                           <div className="space-y-2">
                             {data.recent_readings.slice(0, 4).map((reading, i) => (
                               <div key={reading.id || i} className="flex justify-between items-center p-3 rounded-xl border border-neutral-200 bg-white shadow-sm hover:border-blue-300 transition-colors">
-                                <span className="font-semibold text-blue-600 text-lg">{(reading.water_level?.metres || 0).toFixed(2)}m</span>
+                                <span className="font-semibold text-blue-600 text-lg">
+                                  {((reading.water_level?.metres || 0) * 100).toFixed(1)} cm{' '}
+                                  <span className="text-xs font-normal text-neutral-500">
+                                    ({(reading.water_level?.metres || 0).toFixed(2)} m)
+                                  </span>
+                                </span>
                                 <span className="text-xs font-medium text-neutral-500 uppercase tracking-wider">{new Date(reading.timestamp).toLocaleString()}</span>
                               </div>
                             ))}
@@ -191,7 +235,7 @@ export function ZoneDetailsModal({ isOpen, onClose, zoneId }: ZoneDetailsModalPr
                                       {d.toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })}
                                     </span>
                                     <span className={`text-xs font-bold my-1 ${isExcess ? 'text-blue-600 font-extrabold' : 'text-slate-700'}`}>
-                                      {record.actual_rain_mm.toFixed(1)}m
+                                      {record.actual_rain_mm.toFixed(1)} mm
                                     </span>
                                     <span className="text-[9px] text-slate-400">
                                       base: {record.daily_baseline_mm.toFixed(1)}

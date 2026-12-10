@@ -438,7 +438,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text(
             '• River Basin DAG: Swat river is modeled as a Directed Acyclic Graph (Kalam -> Bahrain -> Madyan -> Mingora) for hydrodynamic cascading surge escalation.\n\n'
             '• Spatial Index & Haversine Metric: Client-side spatial computation finds the user\'s nearest river station in O(N) time with spherical great-circle geometry.\n\n'
-            '• LightGBM ML Risk Prediction: Machine learning engine evaluates multi-day rolling precipitation, water gauge sensors, and soil saturation with SHAP feature interpretability.\n\n'
+            '• XGBoost ML Risk Prediction: Machine learning engine evaluates multi-day rolling precipitation, water gauge sensors, and terrain features with SHAP feature interpretability.\n\n'
             '• Clean Architecture: Decoupled domain entities, reactive service locator (get_it), and offline-first fallback guarantees system reliability during network failure.',
             style: TextStyle(
               color: AppColors.textSecondary,

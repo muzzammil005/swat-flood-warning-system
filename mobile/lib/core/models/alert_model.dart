@@ -19,7 +19,10 @@ class AlertModel {
     required this.sentAt,
   });
 
-  bool get isCritical => severity.toUpperCase() == 'DANGER';
+  bool get isCritical {
+    final s = severity.toUpperCase();
+    return s == 'HIGH' || s == 'DANGER' || s == 'EXTREME';
+  }
 
   factory AlertModel.fromJson(Map<String, dynamic> json) {
     return AlertModel(

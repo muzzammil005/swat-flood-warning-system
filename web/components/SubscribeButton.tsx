@@ -3,13 +3,11 @@
 import React, { useState, useEffect } from 'react';
 
 export function SubscribeCard() {
-  const [isSubscribed, setIsSubscribed] = useState(false);
+  const [isSubscribed, setIsSubscribed] = useState(true);
 
   useEffect(() => {
     const saved = localStorage.getItem('alerts_subscribed');
-    if (saved === 'true') {
-      setIsSubscribed(true);
-    }
+    setIsSubscribed(saved !== 'false');
   }, []);
 
   return (

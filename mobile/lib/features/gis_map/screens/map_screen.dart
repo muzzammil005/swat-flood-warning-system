@@ -657,7 +657,9 @@ class _MapScreenState extends State<MapScreen> {
               ),
               const SizedBox(width: 12),
               Text(
-                'Water Level: ${zone.currentWaterLevel?.toStringAsFixed(1) ?? '2.1'}m',
+                zone.currentWaterLevel != null
+                    ? 'Water Level: ${(zone.currentWaterLevel! * 100).toStringAsFixed(1)} cm (${zone.currentWaterLevel!.toStringAsFixed(2)} m)'
+                    : 'Water Level: --',
                 style: const TextStyle(
                   color: AppColors.textPrimary,
                   fontWeight: FontWeight.w600,

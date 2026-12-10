@@ -192,16 +192,18 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
   }
 
   Widget _buildWaterLevelGauge() {
-    final current = _zone!.currentWaterLevel ?? 2.1;
-    final warning = _zone!.thresholds?.warningLevelMetres ?? 2.0;
-    final critical = _zone!.thresholds?.criticalLevelMetres ?? 3.0;
-    final maxScale = critical * 1.3;
+    final current = _zone!.currentWaterLevel ?? 0.0;
+    final isBottleZone = _zone!.id == 'zone-kalam' &&
+        (_zone!.thresholds == null || _zone!.thresholds!.criticalLevelMetres < 0.10);
+    final warning = isBottleZone ? 0.05 : (_zone!.thresholds?.warningLevelMetres ?? 2.0);
+    final critical = isBottleZone ? 0.10 : (_zone!.thresholds?.criticalLevelMetres ?? 3.0);
+    final maxScale = isBottleZone ? 0.17 : (critical * 1.3);
 
     final progress = (current / maxScale).clamp(0.0, 1.0);
 
-    final statusColor = current >= critical
+    final statusColor = current > critical
         ? AppColors.riskDanger
-        : current >= warning
+        : current > warning
             ? AppColors.riskMedium
             : AppColors.riskLow;
 
@@ -228,7 +230,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Current: ${current.toStringAsFixed(2)}m',
+                'Current: ${(current * 100).toStringAsFixed(1)} cm (${current.toStringAsFixed(2)} m)',
                 style: TextStyle(
                   color: statusColor,
                   fontWeight: FontWeight.bold,
@@ -236,7 +238,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
                 ),
               ),
               Text(
-                'Critical: ${critical.toStringAsFixed(1)}m',
+                'High: ${(critical * 100).toStringAsFixed(1)} cm',
                 style: const TextStyle(
                   color: AppColors.riskDanger,
                   fontSize: 12,
@@ -258,12 +260,12 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Safe: 0.0m',
+              const Text('Safe: 0.0 cm',
                   style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-              Text('Warning: ${warning.toStringAsFixed(1)}m',
+              Text('Warning: ${(warning * 100).toStringAsFixed(1)} cm',
                   style: const TextStyle(
                       color: AppColors.riskMedium, fontSize: 11)),
-              Text('Critical: ${critical.toStringAsFixed(1)}m',
+              Text('High: ${(critical * 100).toStringAsFixed(1)} cm',
                   style: const TextStyle(
                       color: AppColors.riskDanger, fontSize: 11)),
             ],
@@ -741,6 +743,10 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
 
   Widget _buildExplainableAiCard() {
     final features = _zone!.latestAssessment?.topContributingFeatures ?? [];
+    final explanation = _zone!.explanation;
+    final hasSensorTrigger =
+        explanation.contains('ESP32') || explanation.contains('Sensor reading');
+    final hasCascade = explanation.contains('Escalated due to');
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -757,7 +763,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
               Icon(Icons.psychology, color: AppColors.primaryLight, size: 20),
               SizedBox(width: 8),
               Text(
-                'LightGBM ML Model Interpretation',
+                'XGBoost ML Model & Sensor Explainability',
                 style: TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 14,
@@ -767,14 +773,26 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
             ],
           ),
           const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              if (hasSensorTrigger)
+                _buildSourcePill('ESP32 Sensor Trigger', AppColors.riskDanger),
+              if (hasCascade)
+                _buildSourcePill('Upstream Cascade Escalation', AppColors.riskMedium),
+              _buildSourcePill('XGBoost 3-Class Model', AppColors.primaryLight),
+            ],
+          ),
+          const SizedBox(height: 10),
           const Text(
-            'SHAP TreeExplainer feature importance weights driving the current risk tier prediction:',
+            'SHAP TreeExplainer feature importance weights and live sensor/cascade drivers for this zone:',
             style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
           ),
           const SizedBox(height: 10),
           if (features.isEmpty)
             const Text(
-              '• water_level_centimetres (Primary Weight: +0.48)\n• rolling_rain_72h (Runoff Weight: +0.31)\n• soil_saturation_index (Infiltration: +0.14)',
+              '• rainfall_anomaly_ratio (Primary Weight: 38%)\n• rain_3day_pre (3-Day Prior Rain: 24%)\n• elevation & hand (Terrain Drainage: 28%)',
               style: TextStyle(
                 color: AppColors.primaryLight,
                 fontSize: 12,
@@ -793,6 +811,25 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
                   ),
                 )),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSourcePill(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

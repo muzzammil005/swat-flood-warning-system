@@ -88,6 +88,7 @@ async def get_zones() -> list[ZoneListResponse]:
                 thresholds=detail.thresholds,
                 sensor_health=detail.sensor_health,
                 is_manual_override=detail.active_override is not None,
+                latest_sensor_reading=detail.latest_sensor_reading,
             )
             if detail.active_override and zone_response.latest_assessment:
                 ov_tier = detail.active_override.threat_level

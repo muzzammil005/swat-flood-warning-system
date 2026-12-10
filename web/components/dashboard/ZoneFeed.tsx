@@ -16,10 +16,15 @@ export function ZoneFeed({ onZoneClick }: ZoneFeedProps = {}) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    ZonesService.getZonesApiZonesGet()
-      .then(setZones)
-      .catch(console.error)
-      .finally(() => setLoading(false));
+    const fetchZones = () => {
+      ZonesService.getZonesApiZonesGet()
+        .then(setZones)
+        .catch(console.error)
+        .finally(() => setLoading(false));
+    };
+    fetchZones();
+    const id = setInterval(fetchZones, 10000);
+    return () => clearInterval(id);
   }, []);
 
   const sortedZones = useMemo(() => {
@@ -60,7 +65,26 @@ export function ZoneFeed({ onZoneClick }: ZoneFeedProps = {}) {
                   className="p-4 rounded-xl border border-white/40 bg-white/40 hover:bg-white/60 transition-colors flex flex-col justify-center cursor-pointer"
                 >
                   <div className="flex justify-between items-start mb-1 gap-2">
-                    <h4 className="font-semibold text-slate-800 leading-tight pt-0.5">{zone.name}</h4>
+                    <div>
+                      <h4 className="font-semibold text-slate-800 leading-tight pt-0.5">{zone.name}</h4>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        {(zone as any).current_water_level?.metres != null && (
+                          <span className="text-xs font-medium text-blue-600">
+                            Level: {((zone as any).current_water_level.metres * 100).toFixed(1)} cm ({(zone as any).current_water_level.metres.toFixed(2)} m)
+                          </span>
+                        )}
+                        {zone.latest_assessment?.explanation?.includes('ESP32') && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">
+                            ESP32
+                          </span>
+                        )}
+                        {zone.latest_assessment?.explanation?.includes('Escalated due to') && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                            Upstream Escalation
+                          </span>
+                        )}
+                      </div>
+                    </div>
                     <div className="shrink-0">
                       <Badge tier={(zone.latest_assessment?.tier as any) || 'LOW'} />
                     </div>

@@ -27,9 +27,14 @@ export default function Home() {
   const [rainfallVsRiskData, setRainfallVsRiskData] = useState<any[]>([]);
 
   useEffect(() => {
-    ZonesService.getZonesApiZonesGet().then((data) => {
-      setZones(data as any);
-    }).catch(console.error);
+    const fetchZones = () => {
+      ZonesService.getZonesApiZonesGet().then((data) => {
+        setZones(data as any);
+      }).catch(console.error);
+    };
+    fetchZones();
+    const id = setInterval(fetchZones, 10000);
+    return () => clearInterval(id);
   }, []);
 
   useEffect(() => {

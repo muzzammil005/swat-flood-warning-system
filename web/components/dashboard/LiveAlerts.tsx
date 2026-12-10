@@ -24,7 +24,7 @@ export function LiveAlerts({ onZoneClick }: LiveAlertsProps = {}) {
 
   useEffect(() => {
     fetchAlerts();
-    const id = setInterval(fetchAlerts, 60000);
+    const id = setInterval(fetchAlerts, 10000);
     return () => clearInterval(id);
   }, []);
 

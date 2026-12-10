@@ -44,6 +44,12 @@ export function MetricsOverview() {
     }
 
     void loadData();
+    const id = setInterval(() => {
+      ZonesService.getZoneSummaryApiZonesSummaryGet()
+        .then(setSummary)
+        .catch(() => {});
+    }, 10000);
+    return () => clearInterval(id);
   }, []);
 
   const tierMetrics = [

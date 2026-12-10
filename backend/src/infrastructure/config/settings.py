@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_issuer: str = "swat-flood-backend"
     access_token_expire_minutes: int = 30
+    sensor_api_key: SecretStr | None = Field(
+        default=None,
+        description="Optional API key for X-API-Key on sensor telemetry; open demo mode if unset.",
+    )
 
     @field_validator("jwt_secret_key", mode="after")
     @classmethod

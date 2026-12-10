@@ -72,6 +72,8 @@ export interface ZoneListResponse {
   thresholds?: ZoneThresholds;
   sensor_health?: 'online' | 'offline';
   is_manual_override?: boolean;
+  latest_sensor_reading?: SensorReading | null;
+  current_water_level?: WaterLevel | null;
 }
 
 export interface ZoneDetailResponse {

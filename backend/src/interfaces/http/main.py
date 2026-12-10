@@ -21,7 +21,7 @@ from domain.exceptions import DomainError, NotFoundError
 from infrastructure.config import get_settings
 
 from .rate_limiter import limiter
-from .routers import admin, alerts, auth, model_analytics, reports, zones
+from .routers import admin, alerts, auth, model_analytics, reports, sensors, zones
 
 
 class HealthStatus(BaseModel):
@@ -98,6 +98,8 @@ app.add_middleware(
 app.include_router(zones.router, prefix="/api")
 app.include_router(alerts.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
+app.include_router(sensors.router, prefix="/api")
+app.include_router(sensors.telemetry_router)
 app.include_router(auth.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(model_analytics.router, prefix="/api/model")

@@ -501,6 +501,15 @@ export const ZoneMap: React.FC<ZoneMapProps> = ({ zones, selectedZoneId, onZoneS
               </div>
             )}
             
+            {selectedZone.current_water_level?.metres != null && (
+              <div className="flex justify-between text-sm">
+                <span className="text-neutral-500">Water Level</span>
+                <span className="font-bold text-blue-600">
+                  {(selectedZone.current_water_level.metres * 100).toFixed(1)} cm ({selectedZone.current_water_level.metres.toFixed(2)} m)
+                </span>
+              </div>
+            )}
+
             {selectedZone.latest_assessment && (
               <div className="flex justify-between text-sm">
                 <span className="text-neutral-500">Probability</span>

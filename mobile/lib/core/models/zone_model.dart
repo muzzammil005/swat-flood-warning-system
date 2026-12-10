@@ -160,6 +160,14 @@ class ZoneModel {
     return currentWaterLevel! >= thresholds!.criticalLevelMetres;
   }
 
+  static double? _parseWaterLevelMetres(dynamic raw) {
+    if (raw is num) return raw.toDouble();
+    if (raw is Map<String, dynamic>) {
+      return (raw['metres'] as num?)?.toDouble();
+    }
+    return null;
+  }
+
   factory ZoneModel.fromJson(Map<String, dynamic> json) {
     final rawCoords = json['coordinates'];
     final coords = rawCoords is Map<String, dynamic>
@@ -181,9 +189,8 @@ class ZoneModel {
           : null,
       sensorHealth: json['sensor_health'] as String? ?? 'online',
       isManualOverride: json['is_manual_override'] as bool? ?? false,
-      currentWaterLevel: (json['current_water_level'] as num?)?.toDouble() ??
-          (json['latest_sensor_reading']?['water_level']?['metres'] as num?)
-              ?.toDouble(),
+      currentWaterLevel: _parseWaterLevelMetres(json['current_water_level']) ??
+          _parseWaterLevelMetres(json['latest_sensor_reading']?['water_level']),
       distanceMeters: (json['distance_meters'] as num?)?.toDouble(),
     );
   }

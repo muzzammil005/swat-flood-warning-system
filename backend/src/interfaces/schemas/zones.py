@@ -168,7 +168,9 @@ class ZoneListResponse(BaseModel):
     thresholds: ZoneThresholdsSchema | None = None
     sensor_health: str | None = None  # "online" or "offline"
     is_manual_override: bool = False
-    
+    latest_sensor_reading: SensorReadingSchema | None = None
+    current_water_level: WaterLevelSchema | None = None
+
     @classmethod
     def from_entities(
         cls,
@@ -177,9 +179,20 @@ class ZoneListResponse(BaseModel):
         thresholds,
         sensor_health: str | None = None,
         is_manual_override: bool = False,
+        latest_sensor_reading=None,
     ) -> ZoneListResponse:
         """Create response from domain entities."""
-        
+        reading_schema = (
+            SensorReadingSchema(
+                id=latest_sensor_reading.id,
+                zone_id=latest_sensor_reading.zone_id,
+                water_level=WaterLevelSchema.from_vo(latest_sensor_reading.water_level),
+                source=latest_sensor_reading.source,
+                timestamp=latest_sensor_reading.timestamp,
+            )
+            if latest_sensor_reading
+            else None
+        )
         return cls(
             id=zone.id,
             zone_id=zone.id,
@@ -195,6 +208,10 @@ class ZoneListResponse(BaseModel):
                     probability=latest_assessment.probability,
                     explanation=latest_assessment.explanation,
                     computed_at=latest_assessment.computed_at,
+                    combined_rain_mm=getattr(latest_assessment, "combined_rain_mm", None),
+                    expected_rain_mm=getattr(latest_assessment, "expected_rain_mm", None),
+                    rainfall_anomaly_ratio=getattr(latest_assessment, "rainfall_anomaly_ratio", None),
+                    top_contributing_features=getattr(latest_assessment, "top_contributing_features", None),
                 )
                 if latest_assessment else None
             ),
@@ -204,6 +221,8 @@ class ZoneListResponse(BaseModel):
             ),
             sensor_health=sensor_health,
             is_manual_override=is_manual_override,
+            latest_sensor_reading=reading_schema,
+            current_water_level=reading_schema.water_level if reading_schema else None,
         )
 
 
@@ -263,6 +282,7 @@ class ZoneDetailResponse(BaseModel):
             latest_assessment=latest_assessment,
             is_manual_override=is_manual_override,
             thresholds=thresholds,
+            latest_sensor_reading=latest_sensor_reading,
         )
         
         return cls(

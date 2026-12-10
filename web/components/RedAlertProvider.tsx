@@ -70,8 +70,8 @@ export function RedAlertProvider({ children }: { children: React.ReactNode }) {
         const severity = newest.severity?.toUpperCase();
         if (severity !== 'HIGH' && severity !== 'DANGER' && severity !== 'EXTREME') return;
 
-        // 5. Check subscription preference.
-        const isSubscribed = localStorage.getItem('alerts_subscribed') === 'true';
+        // 5. Check subscription preference (enabled by default unless explicitly muted).
+        const isSubscribed = localStorage.getItem('alerts_subscribed') !== 'false';
         if (!isSubscribed) return;
 
         // All checks passed — show the alert.
@@ -83,7 +83,7 @@ export function RedAlertProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    const timerId = setInterval(pollAlerts, 10000);
+    const timerId = setInterval(pollAlerts, 5000);
     pollAlerts();
     return () => clearInterval(timerId);
   // eslint-disable-next-line react-hooks/exhaustive-deps

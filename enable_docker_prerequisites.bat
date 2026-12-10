@@ -25,5 +25,5 @@ echo    2. Run: docker compose up --build -d
 echo    3. Web: http://localhost:3000
 echo       API: http://localhost:8000
 echo ============================================================
-echo.
+echo. 
 pause

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/di/service_locator.dart';
@@ -32,15 +33,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double? _nearestDistance;
   bool _isLoading = true;
   String? _surgeAlertMessage;
+  Timer? _pollTimer;
+  String? _lastTriggeredAlertKey;
 
   @override
   void initState() {
     super.initState();
     _loadDashboardData();
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _loadDashboardData(silent: true),
+    );
   }
 
-  Future<void> _loadDashboardData() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadDashboardData({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
 
     try {
       final zonesFuture = _apiClient.getZones();
@@ -77,6 +92,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         }
       }
 
+      if (!mounted) return;
       setState(() {
         _zones = zones;
         _alerts = alerts;
@@ -86,13 +102,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _isLoading = false;
       });
 
-      // If any critical danger alert exists, trigger siren
-      final hasDanger = alerts.any((a) => a.isCritical);
-      if (hasDanger) {
-        _notificationService.triggerEmergencySiren();
+      // Trigger emergency siren on new HIGH/DANGER alert or HIGH/DANGER zone state
+      AlertModel? criticalAlert;
+      for (final a in alerts) {
+        if (a.isCritical) {
+          criticalAlert = a;
+          break;
+        }
+      }
+      final hasHighZone = zones.any(
+        (z) => z.riskTier == 'HIGH' || z.riskTier == 'DANGER',
+      );
+      if (criticalAlert != null || hasHighZone) {
+        final alertKey = criticalAlert?.id ??
+            zones
+                .where((z) => z.riskTier == 'HIGH' || z.riskTier == 'DANGER')
+                .map((z) => '${z.id}:${z.riskTier}')
+                .join(',');
+        if (alertKey != _lastTriggeredAlertKey) {
+          _lastTriggeredAlertKey = alertKey;
+          _notificationService.triggerEmergencySiren();
+        }
+      } else {
+        _lastTriggeredAlertKey = null;
       }
     } catch (_) {
-      setState(() => _isLoading = false);
+      if (mounted && !silent) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -599,16 +636,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildZoneCard(ZoneModel zone) {
     final tierColor = AppColors.getRiskColor(zone.riskTier);
     final waterLevel = zone.currentWaterLevel != null
-        ? '${zone.currentWaterLevel!.toStringAsFixed(1)}m'
-        : '2.1m';
+        ? '${(zone.currentWaterLevel! * 100).toStringAsFixed(1)} cm (${zone.currentWaterLevel!.toStringAsFixed(2)} m)'
+        : '--';
 
-    final warningLevel = zone.thresholds != null
-        ? '${zone.thresholds!.warningLevelMetres.toStringAsFixed(1)}m'
-        : '2.0m';
+    final isBottleZone = zone.id == 'zone-kalam' &&
+        (zone.thresholds == null || zone.thresholds!.criticalLevelMetres < 0.10);
 
-    final criticalLevel = zone.thresholds != null
-        ? '${zone.thresholds!.criticalLevelMetres.toStringAsFixed(1)}m'
-        : '3.0m';
+    final warningLevel = isBottleZone
+        ? '5.0 cm'
+        : zone.thresholds != null
+            ? '${(zone.thresholds!.warningLevelMetres * 100).toStringAsFixed(0)} cm'
+            : '2.0 m';
+
+    final criticalLevel = isBottleZone
+        ? '10.0 cm'
+        : zone.thresholds != null
+            ? '${(zone.thresholds!.criticalLevelMetres * 100).toStringAsFixed(0)} cm'
+            : '3.0 m';
+
+    final isSensorTriggered = zone.explanation.contains('ESP32') ||
+        zone.explanation.contains('Sensor reading');
+    final isEscalated = zone.explanation.contains('Escalated due to');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -616,9 +664,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: zone.riskTier == 'DANGER'
-              ? AppColors.riskDanger.withValues(alpha: 0.5)
+          color: (zone.riskTier == 'DANGER' || zone.riskTier == 'HIGH')
+              ? AppColors.riskDanger.withValues(alpha: 0.6)
               : AppColors.border,
+          width: (zone.riskTier == 'DANGER' || zone.riskTier == 'HIGH') ? 1.5 : 1.0,
         ),
       ),
       child: Material(
@@ -700,6 +749,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     _buildStatItem('Critical Level', criticalLevel, AppColors.riskDanger),
                   ],
                 ),
+                if (isSensorTriggered || isEscalated) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      if (isSensorTriggered)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.riskDanger.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                                color: AppColors.riskDanger
+                                    .withValues(alpha: 0.5)),
+                          ),
+                          child: const Text(
+                            'ESP32 Sensor',
+                            style: TextStyle(
+                              color: AppColors.riskDanger,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      if (isEscalated)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.riskMedium.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                                color: AppColors.riskMedium
+                                    .withValues(alpha: 0.5)),
+                          ),
+                          child: const Text(
+                            'Upstream Escalation',
+                            style: TextStyle(
+                              color: AppColors.riskMedium,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Text(
                   zone.explanation,
