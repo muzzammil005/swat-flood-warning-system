@@ -48,7 +48,7 @@ export function MetricsOverview() {
       ZonesService.getZoneSummaryApiZonesSummaryGet()
         .then(setSummary)
         .catch(() => {});
-    }, 10000);
+    }, 4000);
     return () => clearInterval(id);
   }, []);
 

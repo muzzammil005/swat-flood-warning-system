@@ -30,6 +30,13 @@ export function ZoneDetailsModal({ isOpen, onClose, zoneId }: ZoneDetailsModalPr
       apiClient.getZoneRainfallHistory(zoneId)
         .then((res) => setRainfallHistory(res?.thirty_day_history || []))
         .catch((err) => console.warn('Failed to load history in modal:', err));
+
+      const id = setInterval(() => {
+        ZonesService.getZoneApiZonesZoneIdGet(zoneId)
+          .then(setData)
+          .catch(() => {});
+      }, 4000);
+      return () => clearInterval(id);
     } else {
       setData(null);
       setRainfallHistory([]);

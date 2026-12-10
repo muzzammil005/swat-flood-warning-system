@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import '../../../core/constants/app_colors.dart';
@@ -18,18 +19,37 @@ class _AlertsScreenState extends State<AlertsScreen> {
   final NotificationService _notificationService = sl<NotificationService>();
 
   List<AlertModel> _alerts = [];
+  Map<String, dynamic>? _latestTelemetry;
   bool _isLoading = true;
+  Timer? _pollTimer;
 
   @override
   void initState() {
     super.initState();
     _loadAlerts();
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) => _loadAlerts(silent: true),
+    );
   }
 
-  Future<void> _loadAlerts() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadAlerts({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
     try {
-      final alerts = await _apiClient.getAlerts();
+      final results = await Future.wait([
+        _apiClient.getAlerts(),
+        _apiClient.getLatestTelemetry(),
+      ]);
+      final alerts = results[0] as List<AlertModel>;
+      final telemetry = results[1] as Map<String, dynamic>?;
       // Sort by severity (DANGER > HIGH > MEDIUM > LOW) and date
       alerts.sort((a, b) {
         final sevMap = {'DANGER': 4, 'HIGH': 3, 'MEDIUM': 2, 'LOW': 1, 'INFO': 0};
@@ -39,12 +59,16 @@ class _AlertsScreenState extends State<AlertsScreen> {
         return b.sentAt.compareTo(a.sentAt);
       });
 
+      if (!mounted) return;
       setState(() {
         _alerts = alerts;
+        _latestTelemetry = telemetry;
         _isLoading = false;
       });
     } catch (_) {
-      setState(() => _isLoading = false);
+      if (mounted && !silent) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -230,6 +254,9 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   ),
                 ),
 
+                // Sensor Online / Offline Status Strip
+                _buildSensorStatusStrip(),
+
                 // Alerts List
                 Expanded(
                   child: _alerts.isEmpty
@@ -254,6 +281,53 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 ),
               ],
             ),
+    );
+  }
+
+  Widget _buildSensorStatusStrip() {
+    final rawTs = _latestTelemetry?['timestamp']?.toString();
+    final parsedTs = rawTs != null ? DateTime.tryParse(rawTs) : null;
+    final isOnline = parsedTs != null &&
+        DateTime.now().toUtc().difference(parsedTs.toUtc()).inSeconds <= 20;
+    final heightCm = (_latestTelemetry?['water_height_cm'] as num?)?.toDouble();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: isOnline
+            ? AppColors.riskLow.withValues(alpha: 0.12)
+            : AppColors.surfaceLight.withValues(alpha: 0.35),
+        border: const Border(
+          top: BorderSide(color: AppColors.border, width: 0.5),
+          bottom: BorderSide(color: AppColors.border, width: 0.5),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: isOnline ? AppColors.riskLow : AppColors.textMuted,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              isOnline
+                  ? 'Sensor Online (Active)${heightCm != null ? ' • ${heightCm.toStringAsFixed(1)} cm' : ''}'
+                  : 'Sensor Offline (Inactive)',
+              style: TextStyle(
+                color: isOnline ? AppColors.riskLow : AppColors.textSecondary,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

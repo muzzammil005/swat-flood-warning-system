@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -28,15 +29,28 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
   HistoricalRainfallResponse? _rainfallHistory;
   bool _isLoading = true;
   final String _selectedWindow = '24h';
+  Timer? _pollTimer;
 
   @override
   void initState() {
     super.initState();
     _loadZoneData();
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) => _loadZoneData(silent: true),
+    );
   }
 
-  Future<void> _loadZoneData() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadZoneData({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
     try {
       final zone = await _apiClient.getZoneDetail(widget.zoneId);
       final trend = await _apiClient.getZoneRiskTrend(widget.zoneId,
@@ -51,7 +65,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
         _isLoading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       setState(() => _isLoading = false);
     }
   }
@@ -141,14 +155,17 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Threat Level: ${_zone!.riskTier}',
-                style: TextStyle(
-                  color: color,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+              Flexible(
+                child: Text(
+                  'Threat Level: ${_zone!.riskTier}',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
@@ -229,14 +246,18 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Current: ${(current * 100).toStringAsFixed(1)} cm (${current.toStringAsFixed(2)} m)',
-                style: TextStyle(
-                  color: statusColor,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
+              Expanded(
+                child: Text(
+                  'Current: ${(current * 100).toStringAsFixed(1)} cm (${current.toStringAsFixed(2)} m)',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 'High: ${(critical * 100).toStringAsFixed(1)} cm',
                 style: const TextStyle(
@@ -260,14 +281,20 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Safe: 0.0 cm',
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-              Text('Warning: ${(warning * 100).toStringAsFixed(1)} cm',
-                  style: const TextStyle(
-                      color: AppColors.riskMedium, fontSize: 11)),
-              Text('High: ${(critical * 100).toStringAsFixed(1)} cm',
-                  style: const TextStyle(
-                      color: AppColors.riskDanger, fontSize: 11)),
+              const Flexible(
+                child: Text('Safe: 0.0 cm',
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+              ),
+              Flexible(
+                child: Text('Warning: ${(warning * 100).toStringAsFixed(1)} cm',
+                    style: const TextStyle(
+                        color: AppColors.riskMedium, fontSize: 11)),
+              ),
+              Flexible(
+                child: Text('High: ${(critical * 100).toStringAsFixed(1)} cm',
+                    style: const TextStyle(
+                        color: AppColors.riskDanger, fontSize: 11)),
+              ),
             ],
           ),
         ],
@@ -453,21 +480,27 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: const [
-                  Icon(Icons.water_drop_outlined,
-                      color: AppColors.primaryLight, size: 20),
-                  SizedBox(width: 8),
-                  Text(
-                    '30-Day Rainfall vs Baseline',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: Row(
+                  children: const [
+                    Icon(Icons.water_drop_outlined,
+                        color: AppColors.primaryLight, size: 20),
+                    SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        '30-Day Rainfall vs Baseline',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -762,12 +795,14 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
             children: const [
               Icon(Icons.psychology, color: AppColors.primaryLight, size: 20),
               SizedBox(width: 8),
-              Text(
-                'XGBoost ML Model & Sensor Explainability',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  'XGBoost ML Model & Sensor Explainability',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],

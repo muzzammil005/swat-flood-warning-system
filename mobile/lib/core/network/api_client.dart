@@ -458,6 +458,25 @@ class ApiClient {
     );
   }
 
+  Future<Map<String, dynamic>?> getLatestTelemetry() async {
+    if (_isTesting) return null;
+    try {
+      final targetBase = ApiConstants.normalizeBaseUrl(baseUrl);
+      final rootBase = _getRootUrl(targetBase);
+      final response = await _dio.get(
+        '$rootBase/telemetry/latest',
+        options: Options(
+          sendTimeout: const Duration(seconds: 3),
+          receiveTimeout: const Duration(seconds: 3),
+        ),
+      );
+      if (response.statusCode == 200 && response.data is Map<String, dynamic>) {
+        return response.data as Map<String, dynamic>;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<List<AlertModel>> getAlerts() async {
     if (_isTesting) return _getFallbackAlerts();
     try {

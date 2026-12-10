@@ -19,12 +19,49 @@ router = APIRouter(prefix="/alerts", tags=["alerts"])
 @router.get("", response_model=list[AlertListResponse])
 @router.get("/", response_model=list[AlertListResponse])
 async def get_alerts() -> list[AlertListResponse]:
-    """Get most recent 20 alerts across all zones, newest first."""
+    """Get active alerts across all zones, filtering out alerts superseded by LOW recovery."""
+    from domain.value_objects.risk_tier import RiskTier
+    from infrastructure.db.repositories import (
+        ManualOverrideRepositoryImpl,
+        RiskAssessmentRepositoryImpl,
+    )
+
     async with get_session() as session:
         alert_repo = AlertRepositoryImpl(session)
+        risk_repo = RiskAssessmentRepositoryImpl(session)
+        override_repo = ManualOverrideRepositoryImpl(session)
+
         use_cases = AlertUseCases(alert_repo)
-        alerts = await use_cases.list_active_alerts(limit=20)
-        return [AlertListResponse.from_entity(alert) for alert in alerts]
+        alerts = await use_cases.list_active_alerts(limit=50)
+
+        zone_state_cache: dict[str, tuple[RiskTier, datetime | None]] = {}
+        active_alerts: list[AlertListResponse] = []
+
+        for alert in alerts:
+            if alert.zone_id not in zone_state_cache:
+                override = await override_repo.active_for_zone(alert.zone_id)
+                latest_assessment = await risk_repo.latest_for_zone(alert.zone_id)
+                if override is not None:
+                    eff_tier = override.threat_level
+                    computed_at = override.timestamp
+                elif latest_assessment is not None:
+                    eff_tier = latest_assessment.tier
+                    computed_at = latest_assessment.computed_at
+                else:
+                    eff_tier = RiskTier.LOW
+                    computed_at = None
+                zone_state_cache[alert.zone_id] = (eff_tier, computed_at)
+
+            eff_tier, computed_at = zone_state_cache[alert.zone_id]
+            is_manual_broadcast_after_assessment = (
+                computed_at is not None and alert.sent_at > computed_at
+            )
+            if eff_tier.value >= RiskTier.MEDIUM.value or is_manual_broadcast_after_assessment:
+                active_alerts.append(AlertListResponse.from_entity(alert))
+                if len(active_alerts) >= 20:
+                    break
+
+        return active_alerts
 
 
 class BroadcastRequest(BaseModel):

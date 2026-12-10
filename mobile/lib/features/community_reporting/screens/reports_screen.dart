@@ -15,7 +15,9 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin, AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
   final ApiClient _apiClient = sl<ApiClient>();
   final LocationService _locationService = sl<LocationService>();
 
@@ -70,18 +72,26 @@ class _ReportsScreenState extends State<ReportsScreen>
     }
   }
 
+  String? _normalizePkPhone(String raw) {
+    final cleaned = raw.trim().replaceAll(RegExp(r'[\s\-()]+'), '');
+    final match = RegExp(r'^(?:\+92|92|0)(3\d{9})$').firstMatch(cleaned);
+    if (match == null) return null;
+    return '+92${match.group(1)}';
+  }
+
   Future<void> _submitReport() async {
     if (!_formKey.currentState!.validate()) return;
+
+    final normalizedPhone = _normalizePkPhone(_phoneController.text);
+    if (normalizedPhone == null) return;
 
     setState(() => _isSubmitting = true);
 
     final payload = {
       'report_type': _selectedType,
       'description': _descController.text.trim(),
-      'reporter_name': _nameController.text.trim().isEmpty
-          ? 'Anonymous Citizen'
-          : _nameController.text.trim(),
-      'reporter_phone': _phoneController.text.trim(),
+      'reporter_name': _nameController.text.trim(),
+      'reporter_phone': normalizedPhone,
       'zone_id': _selectedZone,
       'latitude': _detectedLocation?.latitude ?? 34.774,
       'longitude': _detectedLocation?.longitude ?? 72.361,
@@ -120,6 +130,7 @@ class _ReportsScreenState extends State<ReportsScreen>
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -256,15 +267,18 @@ class _ReportsScreenState extends State<ReportsScreen>
                 ),
                 const SizedBox(height: 14),
 
-                // Reporter Name & Phone
+                // Reporter Name & Phone (Required)
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: TextFormField(
                         controller: _nameController,
                         style: const TextStyle(color: AppColors.textPrimary),
                         decoration: InputDecoration(
-                          labelText: 'Your Name (Optional)',
+                          labelText: 'Your Name *',
+                          hintText: 'e.g. Ali Khan',
+                          hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                           labelStyle: const TextStyle(color: AppColors.textSecondary),
                           filled: true,
                           fillColor: AppColors.surfaceLight,
@@ -273,6 +287,12 @@ class _ReportsScreenState extends State<ReportsScreen>
                             borderSide: BorderSide.none,
                           ),
                         ),
+                        validator: (v) {
+                          if (v == null || v.trim().length < 2) {
+                            return 'Name required';
+                          }
+                          return null;
+                        },
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -282,7 +302,9 @@ class _ReportsScreenState extends State<ReportsScreen>
                         keyboardType: TextInputType.phone,
                         style: const TextStyle(color: AppColors.textPrimary),
                         decoration: InputDecoration(
-                          labelText: 'Phone (Optional)',
+                          labelText: 'PK Mobile *',
+                          hintText: '03001234567',
+                          hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                           labelStyle: const TextStyle(color: AppColors.textSecondary),
                           filled: true,
                           fillColor: AppColors.surfaceLight,
@@ -291,6 +313,12 @@ class _ReportsScreenState extends State<ReportsScreen>
                             borderSide: BorderSide.none,
                           ),
                         ),
+                        validator: (v) {
+                          if (v == null || _normalizePkPhone(v) == null) {
+                            return 'Valid 03XXXXXXXXX';
+                          }
+                          return null;
+                        },
                       ),
                     ),
                   ],

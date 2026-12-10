@@ -47,7 +47,14 @@ export function RedAlertProvider({ children }: { children: React.ReactNode }) {
     const pollAlerts = async () => {
       try {
         const alerts = await apiClient.getAlerts();
-        if (!alerts || alerts.length === 0) return;
+        if (!alerts || alerts.length === 0) {
+          if (shownAlertIdRef.current !== null) {
+            shownAlertIdRef.current = null;
+            setActiveAlert(null);
+            stopSiren();
+          }
+          return;
+        }
 
         const now = Date.now();
         const sorted = [...alerts].sort(
@@ -59,16 +66,23 @@ export function RedAlertProvider({ children }: { children: React.ReactNode }) {
         const alertAge = now - new Date(newest.sent_at).getTime();
         if (alertAge > ALERT_TTL_MS) return;
 
+        // 4. Trigger for HIGH/DANGER/EXTREME severity.
+        const severity = newest.severity?.toUpperCase();
+        if (severity !== 'HIGH' && severity !== 'DANGER' && severity !== 'EXTREME') {
+          if (shownAlertIdRef.current !== null) {
+            shownAlertIdRef.current = null;
+            setActiveAlert(null);
+            stopSiren();
+          }
+          return;
+        }
+
         // 2. Skip if this alert is already being shown.
         if (shownAlertIdRef.current === newest.id) return;
 
         // 3. Skip if user has already dismissed this specific alert.
         const dismissed = getDismissedAlerts();
         if (dismissed.has(newest.id)) return;
-
-        // 4. Trigger for HIGH/DANGER/EXTREME severity.
-        const severity = newest.severity?.toUpperCase();
-        if (severity !== 'HIGH' && severity !== 'DANGER' && severity !== 'EXTREME') return;
 
         // 5. Check subscription preference (enabled by default unless explicitly muted).
         const isSubscribed = localStorage.getItem('alerts_subscribed') !== 'false';

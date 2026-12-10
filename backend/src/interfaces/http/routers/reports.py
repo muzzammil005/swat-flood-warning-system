@@ -55,6 +55,8 @@ async def submit_report(
             zone_id=body.zone_id,
             latitude=body.latitude,
             longitude=body.longitude,
+            reporter_name=body.reporter_name,
+            reporter_phone=body.reporter_phone,
         )
 
         await session.commit()

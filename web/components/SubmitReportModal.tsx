@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { apiClient, type ZoneListResponse } from '@/shared/api';
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@/shared/ui';
 
@@ -20,8 +20,10 @@ export function SubmitReportModal({ isOpen, onClose, zones, selectedZoneId }: Su
   const [status, setStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [pending, setPending] = useState(false);
 
+  const wasOpenRef = useRef(false);
+
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       setReportType('flooding');
       setDescription('');
       setReporterName('');
@@ -29,14 +31,37 @@ export function SubmitReportModal({ isOpen, onClose, zones, selectedZoneId }: Su
       setZoneId(selectedZoneId || (zones[0]?.id ?? ''));
       setStatus(null);
     }
+    wasOpenRef.current = isOpen;
   }, [isOpen, selectedZoneId, zones]);
 
   if (!isOpen) return null;
 
+  const normalizePkPhone = (raw: string): string | null => {
+    const cleaned = raw.trim().replace(/[\s\-()]+/g, '');
+    const match = cleaned.match(/^(?:\+92|92|0)(3\d{9})$/);
+    return match ? `+92${match[1]}` : null;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPending(true);
     setStatus(null);
+
+    const trimmedName = reporterName.trim();
+    if (trimmedName.length < 2) {
+      setStatus({ type: 'error', message: 'Please enter your full name (at least 2 characters).' });
+      return;
+    }
+
+    const normalizedPhone = normalizePkPhone(reporterPhone);
+    if (!normalizedPhone) {
+      setStatus({
+        type: 'error',
+        message: 'Enter a valid Pakistani mobile number (e.g. 03001234567 or +923001234567).',
+      });
+      return;
+    }
+
+    setPending(true);
 
     try {
       let lat: number | undefined;
@@ -58,8 +83,8 @@ export function SubmitReportModal({ isOpen, onClose, zones, selectedZoneId }: Su
       await apiClient.createReport({
         report_type: reportType,
         description,
-        reporter_name: reporterName,
-        reporter_phone: reporterPhone,
+        reporter_name: trimmedName,
+        reporter_phone: normalizedPhone,
         zone_id: zoneId || undefined,
         latitude: lat,
         longitude: lng,
@@ -140,13 +165,30 @@ export function SubmitReportModal({ isOpen, onClose, zones, selectedZoneId }: Su
 
               <div className="grid gap-4 md:grid-cols-2">
                 <label className="block space-y-2 text-sm font-medium text-neutral-700">
-                  Your Name (Optional)
-                  <input type="text" autoComplete="off" value={reporterName} onChange={(e) => setReporterName(e.target.value)} className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:outline-none" />
+                  Your Name <span className="text-red-500">*</span>
+                  <input
+                    required
+                    minLength={2}
+                    type="text"
+                    autoComplete="name"
+                    placeholder="e.g. Ali Khan"
+                    value={reporterName}
+                    onChange={(e) => setReporterName(e.target.value)}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:outline-none"
+                  />
                 </label>
 
                 <label className="block space-y-2 text-sm font-medium text-neutral-700">
-                  Phone (Optional)
-                  <input type="tel" autoComplete="off" value={reporterPhone} onChange={(e) => setReporterPhone(e.target.value)} className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:outline-none" />
+                  Pakistani Mobile Number <span className="text-red-500">*</span>
+                  <input
+                    required
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="03001234567 or +923001234567"
+                    value={reporterPhone}
+                    onChange={(e) => setReporterPhone(e.target.value)}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:outline-none"
+                  />
                 </label>
               </div>
 
@@ -154,7 +196,7 @@ export function SubmitReportModal({ isOpen, onClose, zones, selectedZoneId }: Su
                 <Button type="button" variant="outline" onClick={onClose}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={pending || !description.trim()}>
+                <Button type="submit" disabled={pending || !description.trim() || !reporterName.trim() || !reporterPhone.trim()}>
                   {pending ? 'Submitting...' : 'Submit Report'}
                 </Button>
               </div>

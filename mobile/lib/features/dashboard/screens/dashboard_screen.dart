@@ -29,6 +29,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   List<ZoneModel> _zones = [];
   List<AlertModel> _alerts = [];
+  Map<String, dynamic>? _latestTelemetry;
   ZoneModel? _nearestZone;
   double? _nearestDistance;
   bool _isLoading = true;
@@ -41,7 +42,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     _loadDashboardData();
     _pollTimer = Timer.periodic(
-      const Duration(seconds: 10),
+      const Duration(seconds: 4),
       (_) => _loadDashboardData(silent: true),
     );
   }
@@ -61,16 +62,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final zonesFuture = _apiClient.getZones();
       final alertsFuture = _apiClient.getAlerts();
       final locationFuture = _locationService.getCurrentLocation();
+      final telemetryFuture = _apiClient.getLatestTelemetry();
 
       final results = await Future.wait([
         zonesFuture,
         alertsFuture,
         locationFuture,
+        telemetryFuture,
       ]);
 
       final zones = results[0] as List<ZoneModel>;
       final alerts = results[1] as List<AlertModel>;
       final userCoords = results[2] as CoordinatesModel;
+      final telemetry = results[3] as Map<String, dynamic>?;
 
       // Build DSA River Graph
       _riverGraph.buildFromZones(zones);
@@ -96,6 +100,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() {
         _zones = zones;
         _alerts = alerts;
+        _latestTelemetry = telemetry;
         _nearestZone = nearestResult?.zone;
         _nearestDistance = nearestResult?.distanceMeters;
         _surgeAlertMessage = surgeMsg;
@@ -251,6 +256,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ..._zones.map((zone) => _buildZoneCard(zone)),
 
                   const SizedBox(height: 16),
+
+                  // Sensor Online/Offline Status Banner near Live Alerts
+                  _buildSensorStatusCard(),
+                  const SizedBox(height: 12),
 
                   // Latest Alerts Ticker
                   if (_alerts.isNotEmpty) ...[
@@ -836,6 +845,75 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  bool get _isSensorOnline {
+    final rawTs = _latestTelemetry?['timestamp']?.toString();
+    if (rawTs == null || rawTs.isEmpty) return false;
+    final parsed = DateTime.tryParse(rawTs);
+    if (parsed == null) return false;
+    return DateTime.now().toUtc().difference(parsed.toUtc()).inSeconds <= 20;
+  }
+
+  Widget _buildSensorStatusCard() {
+    final online = _isSensorOnline;
+    final statusColor = online ? AppColors.riskLow : AppColors.textMuted;
+    final heightCm = (_latestTelemetry?['water_height_cm'] as num?)?.toDouble();
+    final rawTs = _latestTelemetry?['timestamp']?.toString();
+    final parsedTs = rawTs != null ? DateTime.tryParse(rawTs)?.toLocal() : null;
+    final timeStr = parsedTs != null
+        ? '${parsedTs.hour.toString().padLeft(2, '0')}:${parsedTs.minute.toString().padLeft(2, '0')}:${parsedTs.second.toString().padLeft(2, '0')}'
+        : null;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: online ? AppColors.riskLow.withValues(alpha: 0.6) : AppColors.border,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: statusColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  online ? 'Sensor Online (Active)' : 'Sensor Offline (Inactive)',
+                  style: TextStyle(
+                    color: online ? AppColors.riskLow : AppColors.textSecondary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+                Text(
+                  online && heightCm != null
+                      ? 'ESP32 Live: ${heightCm.toStringAsFixed(1)} cm${timeStr != null ? ' • $timeStr' : ''}'
+                      : timeStr != null
+                          ? 'Last reading at $timeStr (>20s ago)'
+                          : 'Waiting for ESP32 telemetry',
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

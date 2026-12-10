@@ -514,7 +514,7 @@ class _ModelAnalyticsScreenState extends State<ModelAnalyticsScreen> {
               Icon(Icons.info_outline, color: AppColors.textSecondary, size: 18),
               SizedBox(width: 8),
               Text(
-                'FYP Defense Technical Note',
+                'Technical Note',
                 style: TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 14,

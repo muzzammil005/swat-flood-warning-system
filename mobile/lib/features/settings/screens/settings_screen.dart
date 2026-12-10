@@ -71,7 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         title: const Text(
-          'Settings & FYP Architecture',
+          'Settings & System Architecture',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -94,8 +94,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _buildAnalyticsShortcutCard(),
           const SizedBox(height: 16),
 
-          // FYP Technical Architecture & Defense Summary
-          _buildFypArchitectureCard(),
+          // System Architecture Summary
+          _buildSystemArchitectureCard(),
           const SizedBox(height: 24),
         ],
       ),
@@ -409,7 +409,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildFypArchitectureCard() {
+  Widget _buildSystemArchitectureCard() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -425,7 +425,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Icon(Icons.school, color: AppColors.primaryLight, size: 20),
               SizedBox(width: 8),
               Text(
-                'FYP System Architecture & DSA',
+                'System Architecture & DSA',
                 style: TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 15,

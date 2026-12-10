@@ -33,7 +33,7 @@ export default function Home() {
       }).catch(console.error);
     };
     fetchZones();
-    const id = setInterval(fetchZones, 10000);
+    const id = setInterval(fetchZones, 4000);
     return () => clearInterval(id);
   }, []);
 

@@ -32,6 +32,8 @@ class ReportUseCases:
         zone_id: str | None = None,
         latitude: float | None = None,
         longitude: float | None = None,
+        reporter_name: str | None = None,
+        reporter_phone: str | None = None,
     ) -> CommunityReport:
         """Submit a new community report.
         
@@ -49,6 +51,10 @@ class ReportUseCases:
             raise DomainError("Either zone_id or latitude/longitude must be provided.")
 
         observation = f"[{report_type}] {description}"
+        if reporter_name or reporter_phone:
+            name_part = (reporter_name or "Unknown").strip()
+            phone_part = f" | Phone: {reporter_phone.strip()}" if reporter_phone else ""
+            observation = f"{observation}\n[Reporter: {name_part}{phone_part}]"
         report = CommunityReport(
             id=f"report-{uuid.uuid4()}",
             zone_id=resolved_zone_id,
